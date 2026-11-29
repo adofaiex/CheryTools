@@ -92,14 +92,14 @@ namespace CheryTools.Overlayer.Preview
         private int _lastControllerId;
         private object _lastFloorsRef;
         private object _lastFirstFloorRef;
+        private bool _lastEditorPlaying;
+        private float _editorRescanAt;
         private int _lastLevelFloorsCount = -1;
         private bool _checkpointsScanned;
         private readonly System.Collections.Generic.List<int> _checkpointSequenceIds = new System.Collections.Generic.List<int>();
         private int _lastAttempts;
         private double _playedMapTime;
         private double _playedMusicTime;
-        private static MethodInfo _legacyTimingMethod;
-        private static bool _legacyTimingResolved;
 
         internal void Tick()
         {
@@ -444,6 +444,22 @@ namespace CheryTools.Overlayer.Preview
                     _lastAttempts = ReadAttempts();
                 }
 
+                // The level editor keeps the same floor list while the chart is edited and applies checkpoint
+                // events (ffxCheckpoint) when a playtest starts, so rescan at every playtest start (CT-52), and
+                // once more a second later in case the first scan ran before the events were applied.
+                bool editorPlaying = ADOBase.isLevelEditor && scnEditor.instance != null && scnEditor.instance.playMode;
+                if (editorPlaying && !_lastEditorPlaying)
+                {
+                    _checkpointsScanned = false;
+                    _editorRescanAt = Time.unscaledTime + 1f;
+                }
+                else if (editorPlaying && _editorRescanAt > 0f && Time.unscaledTime >= _editorRescanAt)
+                {
+                    _checkpointsScanned = false;
+                    _editorRescanAt = 0f;
+                }
+                _lastEditorPlaying = editorPlaying;
+
                 if (controller == null || floors == null) return;
 
                 if (!_checkpointsScanned && controller.setupComplete)
@@ -501,37 +517,9 @@ namespace CheryTools.Overlayer.Preview
             return 0;
         }
 
-        private static double GetLastHitTiming()
-        {
-            EnsureLegacyTimingMethod();
-            if (_legacyTimingMethod == null) return 0d;
-            try
-            {
-                return Convert.ToDouble(_legacyTimingMethod.Invoke(null, null), CultureInfo.InvariantCulture);
-            }
-            catch { }
-            return 0d;
-        }
-
-        private static void EnsureLegacyTimingMethod()
-        {
-            if (_legacyTimingResolved) return;
-            _legacyTimingResolved = true;
-            try
-            {
-                foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    Type manager = assembly.GetType("CheryTools.OverlayerManager", false);
-                    MethodInfo method = manager?.GetMethod("GetLastHitTimingMs", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                    if (method != null)
-                    {
-                        _legacyTimingMethod = method;
-                        return;
-                    }
-                }
-            }
-            catch { }
-        }
+        // Recorded by OvHitTiming. This used to be read from the old CheryTools.dll (OverlayerManager), which
+        // Sonnet does not ship, so {timing} stayed 0 unless that DLL happened to be installed too.
+        private static double GetLastHitTiming() => OvHitTiming.HasValue ? OvHitTiming.LastMs : 0d;
 
         private static string FormatNumber(double value, int decimals)
         {

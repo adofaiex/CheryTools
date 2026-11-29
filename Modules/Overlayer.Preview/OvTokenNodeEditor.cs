@@ -34,6 +34,7 @@ namespace CheryTools.Overlayer.Preview
         private static readonly HashSet<string> DuplicateSourceSelection = new HashSet<string>();
         private static Vector2 _canvasMin;
         private static Vector2 _canvasMax;
+        private static Vector2 _addMenuGraphPosition;
         private static readonly List<OvAnimationGraph> UndoHistory = new List<OvAnimationGraph>();
         private static OvAnimationGraph _historyBaseline;
         private static bool _historyTransactionActive;
@@ -407,11 +408,14 @@ namespace CheryTools.Overlayer.Preview
             if (hovered && (ImGui.IsMouseClicked(ImGuiMouseButton.Right)
                 || ((Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && Input.GetKeyDown(KeyCode.A))))
             {
+                // New nodes go where the menu was opened, not where the menu item is clicked; items in a
+                // submenu (triggers) are far from the pointer (CT-50).
+                _addMenuGraphPosition = (io.MousePos - canvasMin - _pan) / _zoom;
                 ImGui.OpenPopup("OvNodeAddPopup");
             }
             if (ImGui.BeginPopup("OvNodeAddPopup"))
             {
-                Vector2 graphPosition = (io.MousePos - canvasMin - _pan) / _zoom;
+                Vector2 graphPosition = _addMenuGraphPosition;
                 if (ImGui.MenuItem(IsImageMode ? L("输入 / 当前图片", "Input / current image") : L("输入 / Token 选择", "Input / token selection"))) AddNode(OvAnimationNodeKind.TokenInput, graphPosition);
                 if (!IsImageMode && ImGui.BeginMenu(L("修改", "Modify")))
                 {
@@ -470,7 +474,8 @@ namespace CheryTools.Overlayer.Preview
                 return;
             }
 
-            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            // Only clicks on the canvas itself: nodes panned under the inspector must not take its clicks (CT-51).
+            if (hovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
             {
                 _draggingNodeId = string.Empty;
                 DraggingNodeIds.Clear();

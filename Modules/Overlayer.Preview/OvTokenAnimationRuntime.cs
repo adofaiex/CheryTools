@@ -13,6 +13,9 @@ namespace CheryTools.Overlayer.Preview
         public bool BeatHappened;
         public int BeatNumber;
         public bool LevelStarted;
+        // A new attempt is being prepared: the level left its won / failed state or was reloaded. Earlier
+        // than LevelStarted, which only fires when player control begins one beat before the first tile.
+        public bool LevelRestarted;
         public bool LevelEnded;
         public bool LevelWon;
         public bool LevelFailed;
@@ -34,6 +37,7 @@ namespace CheryTools.Overlayer.Preview
             BeatHappened = false;
             BeatNumber = 0;
             LevelStarted = false;
+            LevelRestarted = false;
             LevelEnded = false;
             LevelWon = false;
             LevelFailed = false;
@@ -224,7 +228,9 @@ namespace CheryTools.Overlayer.Preview
                     state.NeedsPostPlaybackRefresh = false;
                     textChanged = true;
                 }
-                if (triggerFrame.LevelStarted && ReleaseHeldPlaybacks(state)) textChanged = true;
+                // Held final poses (for example from a level-won trigger) end as soon as the next attempt starts
+                // preparing, not one beat before its first tile (CT-66).
+                if ((triggerFrame.LevelStarted || triggerFrame.LevelRestarted) && ReleaseHeldPlaybacks(state)) textChanged = true;
                 state.ActiveColorTriggerIds.Clear();
                 if (state.PreviewColorTriggerIds.Count > 0)
                 {

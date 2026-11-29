@@ -21,6 +21,10 @@
       <HintPath>$(ManagedAssembliesDir)\RDTools.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(ManagedAssembliesDir)\UnityModManager\0Harmony.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="ImGui.NET">
       <HintPath>$(NuGetPackageRoot)imgui.net\1.91.6.1\lib\netstandard2.0\ImGui.NET.dll</HintPath>
       <Private>False</Private>

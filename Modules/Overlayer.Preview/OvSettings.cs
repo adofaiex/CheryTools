@@ -114,6 +114,9 @@ namespace CheryTools.Overlayer.Preview
         public bool OnlyShowPlaying;
         public bool EditMode;
         public float DataUpdateRate = 60f;
+        // Caps how often components are redrawn; tags and animation triggers are still sampled every frame.
+        public bool LimitRefreshRate;
+        public float RefreshRate = 60f;
         public List<OvTextComponent> Texts = new List<OvTextComponent>();
         public List<OvImageComponent> Images = new List<OvImageComponent>();
         public List<OvVideoComponent> Videos = new List<OvVideoComponent>();
@@ -164,6 +167,7 @@ namespace CheryTools.Overlayer.Preview
             if (Videos == null) Videos = new List<OvVideoComponent>();
             if (ProgressBars == null) ProgressBars = new List<OvProgressComponent>();
             DataUpdateRate = Math.Max(15f, Math.Min(360f, DataUpdateRate));
+            RefreshRate = float.IsNaN(RefreshRate) || float.IsInfinity(RefreshRate) ? 60f : Math.Max(15f, Math.Min(360f, RefreshRate));
             NormalizeList(Texts, L("文本", "Text"));
             NormalizeList(Images, L("图片", "Image"));
             NormalizeList(Videos, L("视频", "Video"));

@@ -53,6 +53,7 @@ namespace CheryTools.Overlayer.Preview
             }
             GameObject hostObject = context.Ugui.CreateObject("OverlayerPreviewRuntime");
             Host = hostObject.AddComponent<OvRuntimeHost>();
+            OvHitTiming.Install();
             LayoutRevision++;
             VisualRevision++;
             Logger?.Info(L("Overlayer Preview 0.1.0 已加载", "Overlayer Preview 0.1.0 loaded"));
@@ -87,6 +88,7 @@ namespace CheryTools.Overlayer.Preview
         internal static void Shutdown()
         {
             SaveNow();
+            OvHitTiming.Uninstall();
             Host?.ClearRuntime();
             Host = null;
             Ugui?.Clear();

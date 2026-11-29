@@ -17,6 +17,10 @@
       <HintPath>$(ManagedAssembliesDir)\Assembly-CSharp.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="DOTween">
+      <HintPath>$(ManagedAssembliesDir)\DOTween.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="0Harmony">
       <HintPath>$(ManagedAssembliesDir)\UnityModManager\0Harmony.dll</HintPath>
       <Private>False</Private>

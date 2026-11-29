@@ -29,6 +29,10 @@ namespace CheryTools.Overlayer.Preview
             internal Material Material;
             internal readonly Dictionary<string, TokenSpan> TokenSpans = new Dictionary<string, TokenSpan>(StringComparer.Ordinal);
             internal long LastNodeRevision = -1;
+            // Outline / shadow colors from animation nodes currently on the material (null = the component's own).
+            internal Color? NodeOutlineColor;
+            internal Color? NodeShadowColor;
+            internal bool NodeEffectColorsDirty = true;
         }
 
         private struct TokenSpan
@@ -93,6 +97,9 @@ namespace CheryTools.Overlayer.Preview
         private int _builtLayoutRevision = -1;
         private int _appliedVisualRevision = -1;
         private float _nextDynamicUpdate;
+        private float _nextRedraw;
+        // A value refresh that fell between two capped redraws, applied at the next redraw.
+        private bool _dynamicPending;
         private int _screenWidth = -1;
         private int _screenHeight = -1;
         private bool _playingInitialized;
@@ -199,12 +206,17 @@ namespace CheryTools.Overlayer.Preview
             UpdateNodeRuntime(settings, playing);
 
             float now = SonnetClock.Now;
-            bool dynamicDue = now >= _nextDynamicUpdate;
-            if (dynamicDue)
+            if (now >= _nextDynamicUpdate)
             {
                 float rate = Mathf.Clamp(settings.DataUpdateRate, 15f, 360f);
                 _nextDynamicUpdate = now + 1f / rate;
+                _dynamicPending = true;
             }
+            // Node animations and tag values keep advancing every frame; with the cap on, their results
+            // reach the screen only on redraw frames. Layout and visibility changes still apply at once.
+            bool redrawDue = SonnetClock.RefreshDue(settings.LimitRefreshRate, settings.RefreshRate, ref _nextRedraw);
+            bool dynamicDue = redrawDue && _dynamicPending;
+            if (dynamicDue) _dynamicPending = false;
             bool globalVisible = settings.Enabled && (!settings.OnlyShowPlaying || playing);
             for (int i = 0; i < _views.Count; i++)
             {
@@ -223,14 +235,15 @@ namespace CheryTools.Overlayer.Preview
                 if (view is TextView textView)
                 {
                     long nodeRevision = _nodeAnimations.GetVisualRevision((OvTextComponent)textView.Model);
-                    if (dynamicDue || runtimeChanged || textView.LastNodeRevision != nodeRevision)
-                        UpdateText(textView, runtimeChanged || textView.LastNodeRevision != nodeRevision);
+                    bool nodeChanged = redrawDue && textView.LastNodeRevision != nodeRevision;
+                    if (dynamicDue || runtimeChanged || nodeChanged)
+                        UpdateText(textView, runtimeChanged || nodeChanged);
                 }
                 else if (view is ImageView imageView)
                 {
                     OvTextComponent proxy = GetImageProxy((OvImageComponent)imageView.Model, false);
                     long nodeRevision = proxy != null ? _nodeAnimations.GetVisualRevision(proxy) : 0;
-                    if (runtimeChanged || imageView.LastNodeRevision != nodeRevision)
+                    if (runtimeChanged || (redrawDue && imageView.LastNodeRevision != nodeRevision))
                     {
                         ApplyImageStyle(imageView);
                         imageView.LastNodeRevision = nodeRevision;
@@ -430,6 +443,7 @@ namespace CheryTools.Overlayer.Preview
                 {
                     _triggerFrame.LevelEnded = true;
                 }
+                if (_nodeControllerInstanceId != 0 && controllerId != 0) _triggerFrame.LevelRestarted = true;
                 _nodeControllerInstanceId = controllerId;
                 _nodeControllerStateInitialized = false;
                 _nodeControllerState = (int)States.None;
@@ -443,6 +457,7 @@ namespace CheryTools.Overlayer.Preview
                 return;
             }
             if (state == _nodeControllerState) return;
+            if (IsTerminalLevelState(_nodeControllerState) && !IsTerminalLevelState(state)) _triggerFrame.LevelRestarted = true;
             if (state == (int)States.PlayerControl && _nodeControllerState != (int)States.PlayerControl)
             {
                 _triggerFrame.LevelStarted = true;
@@ -783,6 +798,7 @@ namespace CheryTools.Overlayer.Preview
             }
 
             Dictionary<string, OvTokenPose> poses = _nodeAnimations.GetPoses(model);
+            ApplyNodeEffectColors(view, model, poses);
             if (poses != null && poses.Count > 0)
             {
                 view.Text.ForceMeshUpdate(true, true);
@@ -1139,6 +1155,8 @@ namespace CheryTools.Overlayer.Preview
             if (outlineWidth > 0f) view.Material.EnableKeyword("OUTLINE_ON");
             else view.Material.DisableKeyword("OUTLINE_ON");
             ApplyUnderlay(view.Material, model);
+            // The material now holds the component's own colors; node overrides go back on at the next update.
+            view.NodeEffectColorsDirty = true;
             view.Text.fontSharedMaterial = view.Material;
             // TMP 会依据当前材质参数计算字形几何的外扩范围。缺少这一步时，
             // Underlay/Outline 仍使用文字本体的旧 padding，阴影与描边便会在
@@ -1146,6 +1164,37 @@ namespace CheryTools.Overlayer.Preview
             view.Text.UpdateMeshPadding();
             view.Text.SetMaterialDirty();
             view.Text.SetVerticesDirty();
+        }
+
+        // Outline and shadow colors set by animation nodes (gradient effects, color changes) (CT-59). TMP
+        // draws both from material properties shared by the whole text, not per glyph, so the first override
+        // found is applied to the whole text; with none left, the component's own colors come back. The
+        // component's outline / shadow switches still decide whether they are drawn at all.
+        private static void ApplyNodeEffectColors(TextView view, OvTextComponent model, Dictionary<string, OvTokenPose> poses)
+        {
+            if (view.Material == null) return;
+            Color? outline = null;
+            Color? shadow = null;
+            if (poses != null)
+            {
+                foreach (OvTokenPose pose in poses.Values)
+                {
+                    if (outline == null && pose.HasOutlineColorOverride)
+                        outline = new Color(pose.OutlineColorR, pose.OutlineColorG, pose.OutlineColorB, pose.OutlineColorA);
+                    if (shadow == null && pose.HasShadowColorOverride)
+                        shadow = new Color(pose.ShadowColorR, pose.ShadowColorG, pose.ShadowColorB, pose.ShadowColorA);
+                    if (outline != null && shadow != null) break;
+                }
+            }
+            if (!view.NodeEffectColorsDirty && Nullable.Equals(outline, view.NodeOutlineColor)
+                && Nullable.Equals(shadow, view.NodeShadowColor)) return;
+            view.NodeEffectColorsDirty = false;
+            view.NodeOutlineColor = outline;
+            view.NodeShadowColor = shadow;
+            view.Material.SetColor(OutlineColorProperty, outline ?? ToColor(model.OutlineColor));
+            if (view.Material.HasProperty(UnderlayColorProperty) && view.Material.IsKeywordEnabled("UNDERLAY_ON"))
+                view.Material.SetColor(UnderlayColorProperty, shadow ?? ToColor(model.ShadowColor));
+            view.Text.SetMaterialDirty();
         }
 
         private static void ApplyUnderlay(Material material, OvTextComponent model)

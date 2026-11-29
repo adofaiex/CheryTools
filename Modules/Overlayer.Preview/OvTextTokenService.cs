@@ -83,7 +83,7 @@ namespace CheryTools.Overlayer.Preview
                 if (text[index] == '<')
                 {
                     int close = text.IndexOf('>', index + 1);
-                    if (close >= 0)
+                    if (close >= 0 && IsRichTextTag(text, index, close))
                     {
                         result.Add(new OvTextSourcePart
                         {
@@ -144,6 +144,34 @@ namespace CheryTools.Overlayer.Preview
             if (tag >= 0) next = Math.Min(next, tag);
             if (rich >= 0) next = Math.Min(next, rich);
             return next > start ? next : Math.Min(text.Length, start + 1);
+        }
+
+        // TextMeshPro rich text tags. Anything else between '<' and '>' is ordinary text: "<" and ">" used as
+        // decorations ("< {combo} >") used to swallow everything in between into one unselectable style
+        // control (CT-55).
+        private static readonly HashSet<string> RichTextTagNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "align", "allcaps", "alpha", "b", "br", "color", "cspace", "font", "font-weight", "gradient", "i",
+            "indent", "line-height", "line-indent", "link", "lowercase", "margin", "margin-left", "margin-right",
+            "mark", "material", "mspace", "nobr", "noparse", "page", "pos", "rotate", "s", "size", "smallcaps",
+            "space", "sprite", "strikethrough", "style", "sub", "sup", "u", "underline", "uppercase", "voffset", "width"
+        };
+
+        private static bool IsRichTextTag(string text, int open, int close)
+        {
+            int start = open + 1;
+            if (start < close && text[start] == '/') start++;
+            if (start >= close) return false;
+            if (text[start] == '#') return close - start > 1;
+            int end = start;
+            while (end < close && (char.IsLetter(text[end]) || text[end] == '-')) end++;
+            if (end == start) return false;
+            if (end < close && text[end] != '=' && text[end] != ' ') return false;
+            for (int i = start; i < close; i++)
+            {
+                if (text[i] == '<' || text[i] == '{' || text[i] == '}') return false;
+            }
+            return RichTextTagNames.Contains(text.Substring(start, end - start));
         }
 
         private static int FindTagClose(string text, int open)

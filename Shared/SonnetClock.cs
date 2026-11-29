@@ -35,6 +35,20 @@ namespace CheryTools.Sonnet.Shared
             }
         }
 
+        // Refresh-rate cap for overlay redraws: true when an overlay limited to `rate` redraws per second
+        // should draw this frame. `next` is the caller's own schedule. Offline renders always draw, so a
+        // recorded video keeps every frame.
+        internal static bool RefreshDue(bool limit, float rate, ref float next)
+        {
+            if (!limit || Time.captureDeltaTime > 0f) return true;
+            float now = Now;
+            if (now < next) return false;
+            float interval = 1f / Mathf.Max(1f, rate);
+            // Keep an even cadence; after a stall longer than one interval, restart from now.
+            next = now - next < interval ? next + interval : now + interval;
+            return true;
+        }
+
         private static void Advance()
         {
             int frame = Time.frameCount;

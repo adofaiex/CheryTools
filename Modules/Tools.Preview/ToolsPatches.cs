@@ -14,7 +14,27 @@ namespace CheryTools.Tools.Preview
             if (!ToolsRuntime.IsActive || !ToolsRuntime.Settings.DisableAutoplaySpacePause ||
                 !ADOBase.isLevelEditor || !RDC.auto || !Input.GetKeyDown(KeyCode.Space)) return true;
             __result = __instance != null && __instance.paused;
+            UndoEditorPauseState();
             return false;
+        }
+
+        // scnEditor.Update flips its own pause state (pausedInPlayMode, which also switches off the custom
+        // frame rate; the disabled Auto button; the blink timer) before it calls TogglePauseGame. Skipping
+        // only the call left the editor believing it was paused while the chart kept playing (CT-77).
+        private static void UndoEditorPauseState()
+        {
+            try
+            {
+                scnEditor editor = scnEditor.instance;
+                if (editor == null || !editor.pausedInPlayMode) return;
+                editor.pausedInPlayMode = false;
+                if (editor.buttonAuto != null) editor.buttonAuto.interactable = true;
+                if (editor.blinkTimer != null) DG.Tweening.TweenExtensions.TogglePause(editor.blinkTimer);
+            }
+            catch (Exception ex)
+            {
+                ToolsRuntime.Logger?.Warning("Could not restore the editor pause state: " + ex.GetBaseException().Message);
+            }
         }
     }
 

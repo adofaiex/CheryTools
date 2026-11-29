@@ -223,6 +223,7 @@ namespace CheryTools.KeyViewer.Preview
         private TMP_FontAsset _fontAsset;
         private bool _hasTrackedPressed;
         private bool _runtimeContextInitialized;
+        private float _nextRedraw;
         private bool _lastPlaying;
         private int _lastScreenWidth = -1;
         private int _lastScreenHeight = -1;
@@ -396,6 +397,9 @@ namespace CheryTools.KeyViewer.Preview
                 _lastScreenWidth = Screen.width;
                 _lastScreenHeight = Screen.height;
             }
+            // Pending changes (presses, counts, rain) wait for the next redraw; structural changes below
+            // still apply immediately.
+            bool redrawDue = SonnetClock.RefreshDue(settings.LimitRefreshRate, settings.RefreshRate, ref _nextRedraw);
             for (int p = 0; p < _profileViewList.Count; p++)
             {
                 ProfileView view = _profileViewList[p];
@@ -411,6 +415,7 @@ namespace CheryTools.KeyViewer.Preview
                 if (!visible) continue;
                 bool force = refreshRuntimeVisuals || view.VisualRevision != KvRuntime.VisualRevision;
                 if (!force && !view.DynamicDirty && view.ActiveRain.Count == 0 && !HasPendingVideo(view)) continue;
+                if (!force && !redrawDue) continue;
                 UpdateProfile(view, force, force || refreshRuntimeVisuals);
                 if (force) view.VisualRevision = KvRuntime.VisualRevision;
             }

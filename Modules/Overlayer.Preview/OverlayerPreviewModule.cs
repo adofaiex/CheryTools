@@ -445,6 +445,12 @@ namespace CheryTools.Overlayer.Preview
             if (ImGui.Checkbox(L("允许在游戏画面拖动组件", "Allow dragging components on screen"), ref settings.EditMode)) OvRuntime.Changed();
             float rate = settings.DataUpdateRate;
             if (SonnetWidgets.SliderFloat(L("数值刷新率", "Value refresh rate"), ref rate, 15f, 360f, "%.0f FPS")) { settings.DataUpdateRate = rate; OvRuntime.Changed(); }
+            if (ImGui.Checkbox(L("限制画面刷新率", "Limit redraw rate"), ref settings.LimitRefreshRate)) OvRuntime.Changed();
+            if (settings.LimitRefreshRate)
+            {
+                float refresh = settings.RefreshRate;
+                if (SonnetWidgets.SliderFloat(L("画面刷新率", "Redraw rate"), ref refresh, 15f, 360f, "%.0f FPS")) { settings.RefreshRate = refresh; OvRuntime.Changed(); }
+            }
             ImGui.Spacing();
             ImGui.TextColored(new NumVector4(1f, 0.76f, 0.34f, 1f), L("迁移状态", "Migration status"));
             ImGui.BulletText(L("模块数据层与设置持久化：已接入", "Module data and settings storage: done"));

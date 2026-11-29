@@ -220,6 +220,9 @@ namespace CheryTools.KeyViewer.Preview
         public bool OnlyShowPlaying;
         public bool ClearStatsOnLaunch;
         public float KpsWindowSeconds = 1f;
+        // Caps how often the overlay is redrawn; input and counts are still sampled every frame.
+        public bool LimitRefreshRate;
+        public float RefreshRate = 60f;
         public bool PackageIncludeStats = false;
         public List<KvProfile> Profiles = new List<KvProfile>();
 
@@ -301,6 +304,7 @@ namespace CheryTools.KeyViewer.Preview
         internal void Normalize()
         {
             KpsWindowSeconds = Finite(KpsWindowSeconds, 0.25f, 3f, 1f);
+            RefreshRate = Finite(RefreshRate, 15f, 360f, 60f);
             if (Profiles == null) Profiles = new List<KvProfile>();
             Profiles.RemoveAll(profile => profile == null);
             if (Profiles.Count == 0) Profiles.Add(CreateProfile(L("默认配置", "Default profile")));

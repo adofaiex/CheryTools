@@ -508,7 +508,7 @@ namespace CheryTools.KeyViewer.Preview
 
         private void DrawGlobalSettings(KvSettings settings)
         {
-            DrawCard("##KvGlobal", 206f, () =>
+            DrawCard("##KvGlobal", settings.LimitRefreshRate ? 276f : 240f, () =>
             {
                 SectionTitle(L("运行", "General"), L("这些选项影响全部 KV 配置", "These options affect every KV profile"));
                 bool enabled = settings.Enabled;
@@ -520,6 +520,14 @@ namespace CheryTools.KeyViewer.Preview
                 float window = settings.KpsWindowSeconds;
                 ImGui.SetNextItemWidth(360f);
                 if (SonnetWidgets.SliderFloat(L("KPS 统计窗口", "KPS window"), ref window, 0.25f, 3f, "%.2f s")) { settings.KpsWindowSeconds = window; KvRuntime.Changed(false); }
+                bool limit = settings.LimitRefreshRate;
+                if (ImGui.Checkbox(L("限制画面刷新率", "Limit redraw rate"), ref limit)) { settings.LimitRefreshRate = limit; KvRuntime.Changed(false); }
+                if (settings.LimitRefreshRate)
+                {
+                    float refresh = settings.RefreshRate;
+                    ImGui.SetNextItemWidth(360f);
+                    if (SonnetWidgets.SliderFloat(L("画面刷新率", "Redraw rate"), ref refresh, 15f, 360f, "%.0f FPS")) { settings.RefreshRate = refresh; KvRuntime.Changed(false); }
+                }
                 if (SonnetWidgets.FitButton(L("清空全部计数", "Clear all counts"), 136f, 0f))
                 {
                     settings.ClearCounts();

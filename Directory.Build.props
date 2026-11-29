@@ -3,7 +3,7 @@
     <!-- Single source of the release version. Stamped into every assembly as InformationalVersion
          (read at runtime for the UI and the {ctversion} tag) and read by package.ps1 for the
          package name and Info.json. -->
-    <CheryToolsVersion>26w46b</CheryToolsVersion>
+    <CheryToolsVersion>26w48a</CheryToolsVersion>
     <!-- Release name shown in the panel header; the build code above stays the precise identifier. -->
     <CheryToolsReleaseName>26.5.2</CheryToolsReleaseName>
     <InformationalVersion>$(CheryToolsVersion)</InformationalVersion>
