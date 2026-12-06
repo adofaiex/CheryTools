@@ -127,3 +127,5 @@ lib/         随发布包分发的运行库
 ## 作者
 
 CherySui · ADOFAIEX
+
+AI 协作：DeepSeek Harness（deepseek-flash）

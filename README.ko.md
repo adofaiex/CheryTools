@@ -127,3 +127,5 @@ KeyViewer, Overlayer, AET Recorder, Tools 네 가지 공식 모듈 외의 모든
 ## 제작자
 
 CherySui · ADOFAIEX
+
+AI 협업: DeepSeek Harness (deepseek-flash)

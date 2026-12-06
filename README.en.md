@@ -127,3 +127,5 @@ Modified versions based on this project should use a different name and state th
 ## Author
 
 CherySui · ADOFAIEX
+
+AI collaboration: DeepSeek Harness (deepseek-flash)
